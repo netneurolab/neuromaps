@@ -29,7 +29,7 @@ def _make_weight_matrix(x, d0):
         weight = np.exp(-x / d0) * np.logical_not(np.eye(len(x), dtype=bool))
 
     with np.errstate(invalid='ignore'):
-        return weight / np.sum(weight, axis=1)
+        return weight / np.sum(weight, axis=1, keepdims=True)
 
 
 def estimate_rho_d0(x, y, rho=None, d0=None):
