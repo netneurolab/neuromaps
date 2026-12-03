@@ -3,6 +3,7 @@
 
 import os
 import tempfile
+from contextlib import nullcontext
 import nibabel as nib
 import numpy as np
 from scipy import ndimage
@@ -643,7 +644,7 @@ References
 
 def burt2020(data, atlas='fsaverage', density='10k', parcellation=None,  # noqa: D103
              n_perm=1000, seed=None, distmat=None, n_proc=1, tempdir=None,
-             **kwargs):
+             *, verbose=False, **kwargs):
     if not _brainsmash_avail:
         raise ImportError('Cannot run burt2020 null model when `brainsmash` '
                           'is not installed. Please `pip install brainsmash` '
@@ -652,10 +653,16 @@ def burt2020(data, atlas='fsaverage', density='10k', parcellation=None,  # noqa:
         raise ImportError('The burt2020 null model needs version >= 0.10.0 of '
                           '`brainsmash. Please `pip install brainsmash`'
                           '`--upgrade` and try again.')
-    return _make_surrogates(data, 'burt2020', atlas=atlas, density=density,
-                            parcellation=parcellation, n_perm=n_perm,
-                            seed=seed, n_proc=n_proc, distmat=distmat,
-                            tempdir=tempdir, **kwargs)
+    if verbose:
+        from joblib import parallel_config
+        progress = parallel_config(verbose=10)
+    else:
+        progress = nullcontext()
+    with progress:
+        return _make_surrogates(data, 'burt2020', atlas=atlas, density=density,
+                                parcellation=parcellation, n_perm=n_perm,
+                                seed=seed, n_proc=n_proc, distmat=distmat,
+                                tempdir=tempdir, **kwargs)
 
 
 burt2020.__doc__ = """\
@@ -674,6 +681,9 @@ Parameters
 {n_proc}
 {distmat}
 {tempdir}
+verbose : bool, optional
+    Report progress as BrainSMASH completes batches of surrogate maps.
+    Default: False.
 {kwargs}
 
 Returns
