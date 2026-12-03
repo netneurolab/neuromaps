@@ -654,7 +654,11 @@ def burt2020(data, atlas='fsaverage', density='10k', parcellation=None,  # noqa:
                           '`brainsmash. Please `pip install brainsmash`'
                           '`--upgrade` and try again.')
     if verbose:
-        from joblib import parallel_config
+        try:
+            from joblib import parallel_config
+        except ImportError as exc:
+            raise ImportError('burt2020(..., verbose=True) requires '
+                              'joblib >= 1.3.') from exc
         progress = parallel_config(verbose=10)
     else:
         progress = nullcontext()
