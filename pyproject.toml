@@ -38,7 +38,8 @@ doc = [
 ]
 nulls = [
   "brainsmash >=0.10.0",
-  "brainspace"
+  "brainspace",
+  "joblib >=1.3"
 ]
 style = [
   "flake8",
