@@ -3,6 +3,7 @@
 
 import gzip
 import os
+from copy import copy
 from pathlib import Path
 from typing import Iterable
 
@@ -460,34 +461,29 @@ def relabel_gifti(parcellation, background=None, offset=None):
     if not isinstance(parcellation, tuple):
         parcellation = (parcellation,)
 
-    if background is None:
-        background = PARCIGNORE.copy()
+    background = set(PARCIGNORE if background is None else background)
 
     for hemi in parcellation:
         # get necessary info from file
         img = load_gifti(hemi)
         data = img.agg_data().copy()
-        labels = img.labeltable.labels
-        lt = {v: k for k, v in img.labeltable.get_labels_as_dict().items()}
+        labels = {label.key: label for label in img.labeltable.labels}
 
         # get rid of labels we want to drop
-        if background is not None and len(labels) > 0:
-            for val in background:
-                idx = lt.get(val, 0)
-                if idx == 0:
-                    continue
-                data[data == idx] = 0
-                labels = [f for f in labels if f.key != idx]
+        for key, label in labels.items():
+            if key != 0 and label.label in background:
+                data[data == key] = 0
 
-        # reset labels so they're consecutive and update label keys
-        data = _relabel(np.clip(data, 0, None), minval=minval, bgval=0)
-        ids = np.unique(data)
+        # Match consecutive IDs to the original keys, regardless of table order.
+        keys, inverse = np.unique(np.clip(data, 0, None), return_inverse=True)
+        ids = _relabel(keys, minval=minval, bgval=0)
+        data = ids[inverse]
         new_labels = []
-        if len(labels) > 0:
-            for n, i in enumerate(ids):
-                lab = labels[n]
-                lab.key = i
-                new_labels.append(lab)
+        for key, new_key in zip(keys, ids):
+            if key in labels:
+                label = copy(labels[key])
+                label.key = new_key
+                new_labels.append(label)
         minval = len(ids) - 1 if offset is None else int(offset) - 1
 
         # make new gifti image with updated information

@@ -137,10 +137,23 @@ def test_average_surfaces():
     assert False
 
 
-@pytest.mark.xfail
 def test_relabel_gifti():
-    """Test relabeling a GIFTI image."""
-    assert False
+    """Match labels by key even if the table is unsorted and has unused IDs."""
+    labels = ['unknown', 'Medial_wall', 'unused', 'V1', 'V2']
+    img = images.construct_shape_gii(
+        np.array([0, 4, 1, 3, 4]), intent='NIFTI_INTENT_LABEL', labels=labels
+    )
+    img.labeltable.labels[4].red = 0.75
+    img.labeltable.labels.reverse()
+
+    result, = images.relabel_gifti(img)
+
+    np.testing.assert_array_equal(result.agg_data(), [0, 2, 0, 1, 2])
+    assert result.labeltable.get_labels_as_dict() == {
+        0: 'unknown', 1: 'V1', 2: 'V2'
+    }
+    assert result.labeltable.labels[2].red == 0.75
+    assert img.labeltable.get_labels_as_dict() == dict(enumerate(labels))
 
 
 @pytest.mark.xfail
