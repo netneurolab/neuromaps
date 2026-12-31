@@ -11,6 +11,7 @@ from packaging import version
 try:
     import brainsmash
     from brainsmash.mapgen import Base, Sampled
+    from joblib import parallel_config
     _brainsmash_avail = True
 except ImportError:
     _brainsmash_avail = False
@@ -525,7 +526,7 @@ def _vol_surrogates(data, atlas, density, parcellation, distmat, tempdir=None,
 
 def _make_surrogates(data, method, atlas='fsaverage', density='10k',
                      parcellation=None, n_perm=1000, seed=None, distmat=None,
-                     n_proc=1, tempdir=None, **kwargs):
+                     n_proc=1, tempdir=None, verbose=False, **kwargs):
     if method not in ('burt2018', 'burt2020', 'moran'):
         raise ValueError(f'Invalid null method: {method}')
 
@@ -548,10 +549,16 @@ def _make_surrogates(data, method, atlas='fsaverage', density='10k',
                 if hind is None:
                     hind = np.argsort(hdist, axis=-1)
                     hdist = np.sort(hdist, axis=-1)
-                hsurr = Sampled(hdata, hdist, hind, n_jobs=n_proc,
-                                seed=seed, **kwargs)(n_perm).T
+                gen = Sampled(hdata, hdist, hind, n_jobs=n_proc,
+                              seed=seed, **kwargs)
+                args = (n_perm,)
             else:
-                hsurr = Base(hdata, hdist, seed=seed, **kwargs)(n_perm, 50).T
+                gen = Base(hdata, hdist, seed=seed, **kwargs)
+                args = (n_perm, 50)
+            # brainsmash does not report progress, but joblib (which it uses
+            # to generate the surrogates) does
+            with parallel_config(verbose=10 if verbose else 0):
+                hsurr = gen(*args).T
             if hsurr.ndim == 1:
                 hsurr = np.expand_dims(hsurr, axis=1)
             # clean up (FIXME: this is ugly and we should fix it)
@@ -594,6 +601,8 @@ method : {{'burt2018', 'burt2020', 'moran'}}
 {distmat}
 {n_proc}
 {tempdir}
+verbose : bool, optional
+    Whether to print progress. Only used by 'burt2020'. Default: False
 {kwargs}
 
 Returns
@@ -643,7 +652,7 @@ References
 
 def burt2020(data, atlas='fsaverage', density='10k', parcellation=None,  # noqa: D103
              n_perm=1000, seed=None, distmat=None, n_proc=1, tempdir=None,
-             **kwargs):
+             verbose=False, **kwargs):
     if not _brainsmash_avail:
         raise ImportError('Cannot run burt2020 null model when `brainsmash` '
                           'is not installed. Please `pip install brainsmash` '
@@ -655,7 +664,7 @@ def burt2020(data, atlas='fsaverage', density='10k', parcellation=None,  # noqa:
     return _make_surrogates(data, 'burt2020', atlas=atlas, density=density,
                             parcellation=parcellation, n_perm=n_perm,
                             seed=seed, n_proc=n_proc, distmat=distmat,
-                            tempdir=tempdir, **kwargs)
+                            tempdir=tempdir, verbose=verbose, **kwargs)
 
 
 burt2020.__doc__ = """\
@@ -674,6 +683,8 @@ Parameters
 {n_proc}
 {distmat}
 {tempdir}
+verbose : bool, optional
+    Whether to print progress while generating null maps. Default: False
 {kwargs}
 
 Returns
