@@ -372,7 +372,15 @@ def _surf_to_surf(data, srcparams, trgparams, method='linear', hemi=None):
         for fn in (func, MASKSURF):
             run([a.format(**params) for a in fn.split()], quiet=True,
                 shell=False)
-        resampled += (construct_shape_gii(load_data(params['out'])),)
+        # label images must keep their label table to stay usable as labels
+        labels = load_gifti(img).labeltable if method == 'nearest' else None
+        if labels is not None and labels.labels:
+            out = construct_shape_gii(load_data(params['out']),
+                                      intent='NIFTI_INTENT_LABEL')
+            out.labeltable = labels
+        else:
+            out = construct_shape_gii(load_data(params['out']))
+        resampled += (out,)
         params['out'].unlink()
         if tmpimg is not None:
             tmpimg.unlink()
